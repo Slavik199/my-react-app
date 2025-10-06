@@ -1,0 +1,181 @@
+@startuml Ukrainian Livestreaming Platform Sequence Diagram
+
+title Stream Creation and Viewing Flow
+
+actor Streamer
+actor Viewer
+participant "Web App" as WebApp
+participant "API Gateway" as Gateway
+participant "Auth Service" as AuthSvc
+participant "Stream Service" as StreamSvc
+participant "NGINX RTMP" as RTMP
+participant "FFmpeg" as FFmpeg
+participant "MinIO" as Storage
+participant "CDN" as CDN
+participant "Chat Service" as ChatSvc
+participant "Socket.IO" as SocketIO
+participant "Redis" as Redis
+
+== Authentication ==
+Streamer -> WebApp: Login
+WebApp -> Gateway: POST /api/v1/auth/login
+    note right
+        Input: {
+            "email": "streamer@example.com",
+            "password": "password123"
+        }
+    end note
+Gateway -> AuthSvc: Validate credentials
+AuthSvc -> Gateway: Return tokens
+    note right
+        Output: {
+            "accessToken": "jwt_token",
+            "refreshToken": "refresh_token",
+            "expiresIn": 3600
+        }
+    end note
+Gateway -> WebApp: Authentication success
+WebApp -> Streamer: Login successful
+
+== Stream Creation ==
+Streamer -> WebApp: Create new stream
+WebApp -> Gateway: POST /api/v1/streams
+    note right
+        Input: {
+            "title": "Гра в CS2",
+            "description": "Змагальний матч",
+            "category": "Gaming",
+            "tags": ["CS2", "Ukrainian"],
+            "language": "uk"
+        }
+    end note
+Gateway -> StreamSvc: Create stream
+StreamSvc -> StreamSvc: Generate stream key
+StreamSvc -> Redis: Cache stream data
+StreamSvc -> Gateway: Return stream details
+    note right
+        Output: {
+            "id": "stream_123",
+            "streamKey": "sk_abc123",
+            "rtmpUrl": "rtmp://ingest.platform.ua/live",
+            "title": "Гра в CS2",
+            "isLive": false
+        }
+    end note
+Gateway -> WebApp: Stream created
+WebApp -> Streamer: Show stream key and RTMP URL
+
+== Stream Start ==
+Streamer -> RTMP: Start RTMP stream (OBS)
+    note right
+        RTMP URL: rtmp://ingest.platform.ua/live
+        Stream Key: sk_abc123
+    end note
+RTMP -> StreamSvc: Validate stream key
+StreamSvc -> RTMP: Key validated
+RTMP -> FFmpeg: Start transcoding
+FFmpeg -> Storage: Store HLS segments
+    note right
+        Multiple bitrates:
+        - 1080p60 (6000kbps)
+        - 720p30 (3000kbps)
+        - 480p30 (1500kbps)
+    end note
+FFmpeg -> StreamSvc: Notify stream started
+StreamSvc -> Redis: Update stream status (live=true)
+StreamSvc -> SocketIO: Broadcast stream started
+
+== Viewer Discovery ==
+Viewer -> WebApp: Browse live streams
+WebApp -> Gateway: GET /api/v1/streams?status=live
+Gateway -> StreamSvc: Get active streams
+StreamSvc -> Redis: Get cached stream list
+Redis -> StreamSvc: Return live streams
+    note right
+        Output: {
+            "streams": [{
+                "id": "stream_123",
+                "title": "Гра в CS2",
+                "streamerName": "UkrainianGamer",
+                "viewerCount": 245,
+                "thumbnailUrl": "https://cdn.platform.ua/thumb_123.jpg",
+                "category": "Gaming",
+                "language": "uk"
+            }]
+        }
+    end note
+StreamSvc -> Gateway: Return stream list
+Gateway -> WebApp: Stream list response
+WebApp -> Viewer: Display live streams
+
+== Stream Viewing ==
+Viewer -> WebApp: Click on stream
+WebApp -> Gateway: GET /api/v1/streams/stream_123
+Gateway -> StreamSvc: Get stream details
+StreamSvc -> Gateway: Return stream info
+    note right
+        Output: {
+            "id": "stream_123",
+            "title": "Гра в CS2",
+            "hlsUrl": "https://cdn.platform.ua/hls/stream_123/playlist.m3u8",
+            "webrtcUrl": "wss://webrtc.platform.ua/stream_123",
+            "viewerCount": 245,
+            "isLive": true
+        }
+    end note
+Gateway -> WebApp: Stream details
+WebApp -> CDN: Request HLS playlist
+CDN -> Storage: Get HLS segments
+Storage -> CDN: Return segments
+CDN -> WebApp: Stream HLS content
+WebApp -> Viewer: Start video playback
+
+== Chat Connection ==
+WebApp -> SocketIO: Connect to chat
+    note right
+        Connection: wss://chat.platform.ua/socket.io
+        Auth: Bearer jwt_token
+        Room: stream_123
+    end note
+SocketIO -> AuthSvc: Validate token
+AuthSvc -> SocketIO: Token valid
+SocketIO -> Redis: Join chat room
+SocketIO -> WebApp: Chat connected
+
+== Chat Message ==
+Viewer -> WebApp: Send chat message
+WebApp -> SocketIO: Send message
+    note right
+        Event: "chat_message"
+        Data: {
+            "streamId": "stream_123",
+            "message": "Класна гра!"
+        }
+    end note
+SocketIO -> ChatSvc: Process message
+ChatSvc -> ChatSvc: Content moderation check
+ChatSvc -> Redis: Store message
+ChatSvc -> SocketIO: Broadcast message
+    note right
+        Broadcast: {
+            "id": "msg_456",
+            "username": "ViewerName",
+            "message": "Класна гра!",
+            "timestamp": "2024-01-15T10:30:00Z",
+            "badges": ["subscriber"]
+        }
+    end note
+SocketIO -> WebApp: Receive message
+WebApp -> Viewer: Display message in chat
+
+== Stream End ==
+Streamer -> RTMP: Stop RTMP stream
+RTMP -> FFmpeg: Stop transcoding
+FFmpeg -> StreamSvc: Notify stream ended
+StreamSvc -> Redis: Update stream status (live=false)
+StreamSvc -> Storage: Archive VOD
+StreamSvc -> SocketIO: Broadcast stream ended
+SocketIO -> WebApp: Stream ended notification
+WebApp -> Viewer: Show "Stream ended" message
+
+@enduml

@@ -1,0 +1,137 @@
+@startuml Ukrainian Livestreaming Platform Architecture
+
+!define RECTANGLE class
+
+package "Client Layer" {
+    [Web App (React)] as WebApp
+    [Mobile PWA] as MobileApp
+    [OBS Studio] as OBS
+    [Mobile Streaming Apps] as MobileStreaming
+}
+
+package "CDN & Load Balancing" {
+    [Cloudflare CDN] as CDN
+    [NGINX Load Balancer] as LB
+}
+
+package "API Gateway" {
+    [API Gateway (NGINX)] as Gateway
+    [Rate Limiter] as RateLimit
+    [Auth Middleware] as AuthMW
+}
+
+package "Microservices Layer" {
+    [Auth Service] as AuthSvc
+    [User Service] as UserSvc
+    [Stream Service] as StreamSvc
+    [Chat Service] as ChatSvc
+    [Payment Service] as PaymentSvc
+    [Notification Service] as NotifSvc
+    [Admin Service] as AdminSvc
+    [Content Moderation] as ModerationSvc
+}
+
+package "Streaming Infrastructure" {
+    [NGINX RTMP] as RTMP
+    [FFmpeg Transcoding] as FFmpeg
+    [MediaSoup (WebRTC)] as MediaSoup
+    [HLS Origin Server] as HLSOrigin
+}
+
+package "Real-time Layer" {
+    [Socket.IO Cluster] as SocketIO
+    [Redis Pub/Sub] as RedisPubSub
+}
+
+package "Data Layer" {
+    [PostgreSQL Primary] as PostgresPrimary
+    [PostgreSQL Replica] as PostgresReplica
+    [Redis Cache] as RedisCache
+    [Redis Sessions] as RedisSessions
+}
+
+package "Storage Layer" {
+    [MinIO (S3 Compatible)] as MinIO
+    [HLS Segments] as HLSStorage
+    [VOD Storage] as VODStorage
+    [User Uploads] as UserStorage
+}
+
+package "External Services" {
+    [LiqPay API] as LiqPay
+    [Fondy API] as Fondy
+    [SMTP Service] as SMTP
+    [Push Notification] as PushNotif
+}
+
+package "Monitoring & Logging" {
+    [Prometheus] as Prometheus
+    [Grafana] as Grafana
+    [ELK Stack] as ELK
+}
+
+' Client connections
+WebApp --> CDN
+MobileApp --> CDN
+OBS --> RTMP
+MobileStreaming --> RTMP
+
+' CDN and Load Balancing
+CDN --> LB
+LB --> Gateway
+
+' API Gateway
+Gateway --> RateLimit
+Gateway --> AuthMW
+AuthMW --> AuthSvc
+
+' Service connections
+Gateway --> UserSvc
+Gateway --> StreamSvc
+Gateway --> PaymentSvc
+Gateway --> AdminSvc
+
+' Real-time connections
+WebApp --> SocketIO
+MobileApp --> SocketIO
+SocketIO --> ChatSvc
+SocketIO --> RedisPubSub
+
+' Streaming flow
+RTMP --> FFmpeg
+FFmpeg --> HLSOrigin
+HLSOrigin --> MinIO
+MinIO --> CDN
+
+' WebRTC alternative
+MediaSoup --> WebApp
+MediaSoup --> MobileApp
+
+' Data connections
+AuthSvc --> PostgresPrimary
+UserSvc --> PostgresPrimary
+StreamSvc --> PostgresPrimary
+ChatSvc --> PostgresPrimary
+PaymentSvc --> PostgresPrimary
+
+' Cache connections
+UserSvc --> RedisCache
+StreamSvc --> RedisCache
+AuthSvc --> RedisSessions
+
+' External service connections
+PaymentSvc --> LiqPay
+PaymentSvc --> Fondy
+NotifSvc --> SMTP
+NotifSvc --> PushNotif
+
+' Storage connections
+UserSvc --> MinIO
+StreamSvc --> MinIO
+ModerationSvc --> MinIO
+
+' Monitoring
+Prometheus --> Grafana
+ELK --> Grafana
+
+@enduml

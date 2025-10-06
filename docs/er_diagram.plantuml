@@ -1,0 +1,296 @@
+@startuml Ukrainian Livestreaming Platform ER Diagram
+
+!define table(x) class x << (T,#FFAAAA) >>
+!define pk(x) <b><color:red>x</color></b>
+!define fk(x) <color:blue>x</color>
+!define unique(x) <color:green>x</color>
+
+table(users) {
+    pk(id): uuid
+    --
+    unique(email): varchar(255)
+    unique(username): varchar(50)
+    password_hash: varchar(255)
+    display_name: varchar(100)
+    avatar_url: varchar(500)
+    bio: text
+    is_verified: boolean
+    is_streamer: boolean
+    is_banned: boolean
+    ban_reason: varchar(500)
+    ban_expires_at: timestamp
+    email_verified_at: timestamp
+    last_login_at: timestamp
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(user_profiles) {
+    pk(id): uuid
+    --
+    fk(user_id): uuid
+    first_name: varchar(50)
+    last_name: varchar(50)
+    date_of_birth: date
+    country: varchar(2)
+    city: varchar(100)
+    phone: varchar(20)
+    language: varchar(5)
+    timezone: varchar(50)
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(follows) {
+    pk(id): uuid
+    --
+    fk(follower_id): uuid
+    fk(followee_id): uuid
+    created_at: timestamp
+}
+
+table(streams) {
+    pk(id): uuid
+    --
+    fk(streamer_id): uuid
+    title: varchar(200)
+    description: text
+    category: varchar(100)
+    tags: jsonb
+    language: varchar(5)
+    is_live: boolean
+    viewer_count: integer
+    max_viewer_count: integer
+    started_at: timestamp
+    ended_at: timestamp
+    duration_seconds: integer
+    thumbnail_url: varchar(500)
+    hls_url: varchar(500)
+    webrtc_url: varchar(500)
+    is_mature: boolean
+    is_archived: boolean
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(stream_keys) {
+    pk(id): uuid
+    --
+    fk(streamer_id): uuid
+    key_value: varchar(255)
+    is_active: boolean
+    last_used_at: timestamp
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(stream_categories) {
+    pk(id): uuid
+    --
+    name: varchar(100)
+    slug: varchar(100)
+    description: text
+    icon_url: varchar(500)
+    is_active: boolean
+    sort_order: integer
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(chat_messages) {
+    pk(id): uuid
+    --
+    fk(stream_id): uuid
+    fk(user_id): uuid
+    message: text
+    is_deleted: boolean
+    deleted_by: uuid
+    deleted_reason: varchar(500)
+    created_at: timestamp
+}
+
+table(chat_moderators) {
+    pk(id): uuid
+    --
+    fk(stream_id): uuid
+    fk(user_id): uuid
+    permissions: jsonb
+    created_at: timestamp
+}
+
+table(chat_bans) {
+    pk(id): uuid
+    --
+    fk(stream_id): uuid
+    fk(user_id): uuid
+    fk(banned_by): uuid
+    reason: varchar(500)
+    expires_at: timestamp
+    is_active: boolean
+    created_at: timestamp
+}
+
+table(payments) {
+    pk(id): uuid
+    --
+    fk(from_user_id): uuid
+    fk(to_user_id): uuid
+    amount: decimal(10,2)
+    currency: varchar(3)
+    type: payment_type_enum
+    status: payment_status_enum
+    provider: varchar(50)
+    external_transaction_id: varchar(255)
+    provider_fee: decimal(10,2)
+    platform_fee: decimal(10,2)
+    net_amount: decimal(10,2)
+    metadata: jsonb
+    created_at: timestamp
+    processed_at: timestamp
+}
+
+table(subscriptions) {
+    pk(id): uuid
+    --
+    fk(user_id): uuid
+    fk(streamer_id): uuid
+    fk(plan_id): uuid
+    status: subscription_status_enum
+    start_date: timestamp
+    end_date: timestamp
+    auto_renew: boolean
+    cancelled_at: timestamp
+    cancellation_reason: varchar(500)
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(subscription_plans) {
+    pk(id): uuid
+    --
+    fk(streamer_id): uuid
+    name: varchar(100)
+    description: text
+    price: decimal(10,2)
+    currency: varchar(3)
+    duration_days: integer
+    benefits: jsonb
+    is_active: boolean
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(wallets) {
+    pk(id): uuid
+    --
+    fk(user_id): uuid
+    balance: decimal(10,2)
+    currency: varchar(3)
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(wallet_transactions) {
+    pk(id): uuid
+    --
+    fk(wallet_id): uuid
+    fk(payment_id): uuid
+    type: wallet_transaction_type_enum
+    amount: decimal(10,2)
+    balance_before: decimal(10,2)
+    balance_after: decimal(10,2)
+    description: varchar(500)
+    created_at: timestamp
+}
+
+table(notifications) {
+    pk(id): uuid
+    --
+    fk(user_id): uuid
+    type: notification_type_enum
+    title: varchar(200)
+    message: text
+    data: jsonb
+    is_read: boolean
+    read_at: timestamp
+    created_at: timestamp
+}
+
+table(reports) {
+    pk(id): uuid
+    --
+    fk(reporter_id): uuid
+    fk(reported_user_id): uuid
+    fk(stream_id): uuid
+    fk(message_id): uuid
+    type: report_type_enum
+    reason: varchar(500)
+    description: text
+    status: report_status_enum
+    fk(reviewed_by): uuid
+    reviewed_at: timestamp
+    action_taken: varchar(500)
+    created_at: timestamp
+}
+
+table(content_filters) {
+    pk(id): uuid
+    --
+    type: filter_type_enum
+    pattern: varchar(500)
+    replacement: varchar(500)
+    severity: integer
+    is_active: boolean
+    created_at: timestamp
+    updated_at: timestamp
+}
+
+table(audit_logs) {
+    pk(id): uuid
+    --
+    fk(user_id): uuid
+    action: varchar(100)
+    resource_type: varchar(50)
+    resource_id: uuid
+    old_values: jsonb
+    new_values: jsonb
+    ip_address: inet
+    user_agent: varchar(500)
+    created_at: timestamp
+}
+
+' Relationships
+users ||--o{ user_profiles : "user_profiles.user_id -> users.id"
+users ||--o{ follows : "follows.follower_id -> users.id"
+users ||--o{ follows : "follows.followee_id -> users.id"
+users ||--o{ streams : "streams.streamer_id -> users.id"
+users ||--o{ stream_keys : "stream_keys.streamer_id -> users.id"
+users ||--o{ chat_messages : "chat_messages.user_id -> users.id"
+users ||--o{ chat_moderators : "chat_moderators.user_id -> users.id"
+users ||--o{ chat_bans : "chat_bans.user_id -> users.id"
+users ||--o{ payments : "payments.from_user_id -> users.id"
+users ||--o{ payments : "payments.to_user_id -> users.id"
+users ||--o{ subscriptions : "subscriptions.user_id -> users.id"
+users ||--o{ subscriptions : "subscriptions.streamer_id -> users.id"
+users ||--o{ subscription_plans : "subscription_plans.streamer_id -> users.id"
+users ||--o{ wallets : "wallets.user_id -> users.id"
+users ||--o{ notifications : "notifications.user_id -> users.id"
+users ||--o{ reports : "reports.reporter_id -> users.id"
+users ||--o{ reports : "reports.reported_user_id -> users.id"
+users ||--o{ audit_logs : "audit_logs.user_id -> users.id"
+
+streams ||--o{ chat_messages : "chat_messages.stream_id -> streams.id"
+streams ||--o{ chat_moderators : "chat_moderators.stream_id -> streams.id"
+streams ||--o{ chat_bans : "chat_bans.stream_id -> streams.id"
+streams ||--o{ reports : "reports.stream_id -> streams.id"
+
+stream_categories ||--o{ streams : "streams.category -> stream_categories.slug"
+
+subscription_plans ||--o{ subscriptions : "subscriptions.plan_id -> subscription_plans.id"
+
+wallets ||--o{ wallet_transactions : "wallet_transactions.wallet_id -> wallets.id"
+payments ||--o{ wallet_transactions : "wallet_transactions.payment_id -> payments.id"
+
+chat_messages ||--o{ reports : "reports.message_id -> chat_messages.id"
+
+@enduml

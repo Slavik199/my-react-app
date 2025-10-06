@@ -1,0 +1,272 @@
+@startuml Ukrainian Livestreaming Platform Class Diagram
+
+package "Auth Domain" {
+    interface IAuthService {
+        +register(userData: RegisterDto): Promise<UserEntity>
+        +login(credentials: LoginDto): Promise<AuthTokens>
+        +refreshToken(refreshToken: string): Promise<AuthTokens>
+        +verifyEmail(token: string): Promise<boolean>
+        +resetPassword(email: string): Promise<boolean>
+        +changePassword(userId: string, oldPassword: string, newPassword: string): Promise<boolean>
+    }
+
+    class AuthService implements IAuthService {
+        -userRepository: UserRepository
+        -jwtService: JwtService
+        -emailService: EmailService
+        +register(userData: RegisterDto): Promise<UserEntity>
+        +login(credentials: LoginDto): Promise<AuthTokens>
+        +refreshToken(refreshToken: string): Promise<AuthTokens>
+        +verifyEmail(token: string): Promise<boolean>
+        +resetPassword(email: string): Promise<boolean>
+        +changePassword(userId: string, oldPassword: string, newPassword: string): Promise<boolean>
+    }
+
+    class RegisterDto {
+        +email: string
+        +password: string
+        +username: string
+        +displayName: string
+        +acceptTerms: boolean
+    }
+
+    class LoginDto {
+        +email: string
+        +password: string
+    }
+
+    class AuthTokens {
+        +accessToken: string
+        +refreshToken: string
+        +expiresIn: number
+    }
+}
+
+package "User Domain" {
+    interface IUserService {
+        +getUserById(id: string): Promise<UserEntity>
+        +updateProfile(id: string, data: UpdateProfileDto): Promise<UserEntity>
+        +followUser(followerId: string, followeeId: string): Promise<boolean>
+        +unfollowUser(followerId: string, followeeId: string): Promise<boolean>
+        +getFollowers(userId: string): Promise<UserEntity[]>
+        +getFollowing(userId: string): Promise<UserEntity[]>
+        +banUser(userId: string, reason: string, duration?: number): Promise<boolean>
+    }
+
+    class UserService implements IUserService {
+        -userRepository: UserRepository
+        -followRepository: FollowRepository
+        +getUserById(id: string): Promise<UserEntity>
+        +updateProfile(id: string, data: UpdateProfileDto): Promise<UserEntity>
+        +followUser(followerId: string, followeeId: string): Promise<boolean>
+        +unfollowUser(followerId: string, followeeId: string): Promise<boolean>
+        +getFollowers(userId: string): Promise<UserEntity[]>
+        +getFollowing(userId: string): Promise<UserEntity[]>
+        +banUser(userId: string, reason: string, duration?: number): Promise<boolean>
+    }
+
+    class UserEntity {
+        +id: string
+        +email: string
+        +username: string
+        +displayName: string
+        +avatar: string
+        +bio: string
+        +isVerified: boolean
+        +isStreamer: boolean
+        +isBanned: boolean
+        +banReason: string
+        +banExpiresAt: Date
+        +createdAt: Date
+        +updatedAt: Date
+    }
+
+    class UpdateProfileDto {
+        +displayName?: string
+        +bio?: string
+        +avatar?: string
+    }
+}
+
+package "Stream Domain" {
+    interface IStreamService {
+        +createStream(streamerId: string, data: CreateStreamDto): Promise<StreamEntity>
+        +updateStream(streamId: string, data: UpdateStreamDto): Promise<StreamEntity>
+        +startStream(streamId: string): Promise<StreamEntity>
+        +stopStream(streamId: string): Promise<StreamEntity>
+        +getActiveStreams(): Promise<StreamEntity[]>
+        +getStreamById(id: string): Promise<StreamEntity>
+        +generateStreamKey(streamerId: string): Promise<string>
+        +validateStreamKey(streamKey: string): Promise<StreamEntity>
+    }
+
+    class StreamService implements IStreamService {
+        -streamRepository: StreamRepository
+        -streamKeyRepository: StreamKeyRepository
+        -redisService: RedisService
+        +createStream(streamerId: string, data: CreateStreamDto): Promise<StreamEntity>
+        +updateStream(streamId: string, data: UpdateStreamDto): Promise<StreamEntity>
+        +startStream(streamId: string): Promise<StreamEntity>
+        +stopStream(streamId: string): Promise<StreamEntity>
+        +getActiveStreams(): Promise<StreamEntity[]>
+        +getStreamById(id: string): Promise<StreamEntity>
+        +generateStreamKey(streamerId: string): Promise<string>
+        +validateStreamKey(streamKey: string): Promise<StreamEntity>
+    }
+
+    class StreamEntity {
+        +id: string
+        +streamerId: string
+        +title: string
+        +description: string
+        +category: string
+        +tags: string[]
+        +language: string
+        +isLive: boolean
+        +viewerCount: number
+        +startedAt: Date
+        +endedAt: Date
+        +thumbnailUrl: string
+        +hlsUrl: string
+        +webrtcUrl: string
+        +createdAt: Date
+        +updatedAt: Date
+    }
+
+    class CreateStreamDto {
+        +title: string
+        +description?: string
+        +category: string
+        +tags?: string[]
+        +language: string
+    }
+
+    class UpdateStreamDto {
+        +title?: string
+        +description?: string
+        +category?: string
+        +tags?: string[]
+        +language?: string
+    }
+}
+
+package "Chat Domain" {
+    interface IChatService {
+        +sendMessage(streamId: string, userId: string, message: string): Promise<ChatMessageEntity>
+        +getMessages(streamId: string, limit: number, offset: number): Promise<ChatMessageEntity[]>
+        +deleteMessage(messageId: string): Promise<boolean>
+        +muteUser(streamId: string, userId: string, duration: number): Promise<boolean>
+        +banUserFromChat(streamId: string, userId: string): Promise<boolean>
+    }
+
+    class ChatService implements IChatService {
+        -chatRepository: ChatRepository
+        -moderationService: ModerationService
+        -socketService: SocketService
+        +sendMessage(streamId: string, userId: string, message: string): Promise<ChatMessageEntity>
+        +getMessages(streamId: string, limit: number, offset: number): Promise<ChatMessageEntity[]>
+        +deleteMessage(messageId: string): Promise<boolean>
+        +muteUser(streamId: string, userId: string, duration: number): Promise<boolean>
+        +banUserFromChat(streamId: string, userId: string): Promise<boolean>
+    }
+
+    class ChatMessageEntity {
+        +id: string
+        +streamId: string
+        +userId: string
+        +username: string
+        +message: string
+        +isDeleted: boolean
+        +createdAt: Date
+    }
+}
+
+package "Payment Domain" {
+    interface IPaymentService {
+        +createTip(fromUserId: string, toUserId: string, amount: number, currency: string): Promise<PaymentEntity>
+        +createSubscription(userId: string, streamerId: string, planId: string): Promise<SubscriptionEntity>
+        +processWebhook(provider: string, payload: any): Promise<boolean>
+        +getUserWallet(userId: string): Promise<WalletEntity>
+        +purchaseCoins(userId: string, amount: number): Promise<PaymentEntity>
+    }
+
+    class PaymentService implements IPaymentService {
+        -paymentRepository: PaymentRepository
+        -subscriptionRepository: SubscriptionRepository
+        -walletRepository: WalletRepository
+        -liqpayService: LiqPayService
+        -fondyService: FondyService
+        +createTip(fromUserId: string, toUserId: string, amount: number, currency: string): Promise<PaymentEntity>
+        +createSubscription(userId: string, streamerId: string, planId: string): Promise<SubscriptionEntity>
+        +processWebhook(provider: string, payload: any): Promise<boolean>
+        +getUserWallet(userId: string): Promise<WalletEntity>
+        +purchaseCoins(userId: string, amount: number): Promise<PaymentEntity>
+    }
+
+    class PaymentEntity {
+        +id: string
+        +fromUserId: string
+        +toUserId: string
+        +amount: number
+        +currency: string
+        +type: PaymentType
+        +status: PaymentStatus
+        +provider: string
+        +externalId: string
+        +createdAt: Date
+        +processedAt: Date
+    }
+
+    class SubscriptionEntity {
+        +id: string
+        +userId: string
+        +streamerId: string
+        +planId: string
+        +status: SubscriptionStatus
+        +startDate: Date
+        +endDate: Date
+        +autoRenew: boolean
+        +createdAt: Date
+        +updatedAt: Date
+    }
+
+    class WalletEntity {
+        +id: string
+        +userId: string
+        +balance: number
+        +currency: string
+        +createdAt: Date
+        +updatedAt: Date
+    }
+
+    enum PaymentType {
+        TIP
+        SUBSCRIPTION
+        COIN_PURCHASE
+    }
+
+    enum PaymentStatus {
+        PENDING
+        COMPLETED
+        FAILED
+        REFUNDED
+    }
+
+    enum SubscriptionStatus {
+        ACTIVE
+        EXPIRED
+        CANCELLED
+        PENDING
+    }
+}
+
+' Relationships
+UserEntity ||--o{ StreamEntity : "streams"
+UserEntity ||--o{ ChatMessageEntity : "messages"
+UserEntity ||--o{ PaymentEntity : "payments_sent"
+UserEntity ||--o{ PaymentEntity : "payments_received"
+UserEntity ||--o{ SubscriptionEntity : "subscriptions"
+UserEntity ||--o{ WalletEntity : "wallet"
+StreamEntity ||--o{ ChatMessageEntity : "chat_messages"
+
+@enduml
